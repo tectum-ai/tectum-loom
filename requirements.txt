@@ -1,0 +1,9 @@
+mcp[cli]>=1.26.0,<2      # 2.x drops mcp.server.fastmcp — see gateway.py
+fastapi>=0.110
+uvicorn>=0.29
+httpx>=0.28
+PyJWT[crypto]>=2.8        # Cloudflare Access assertion verification (RS256 via cryptography)
+pyyaml>=6.0
+ruamel.yaml>=0.18     # round-trip loom.yaml editing (loom init / loom config set)
+asyncssh>=2.14
+uptime-kuma-api>=1.2     # optional at runtime: only needed to auto-create Kuma push monitors

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (privately)
+    url: https://github.com/tectum-ai/tectum-loom/security/advisories/new
+    about: Never open a public issue for a vulnerability. Use a private security advisory; SECURITY.md says what is in scope.
+  - name: Setup and configuration docs
+    url: https://github.com/tectum-ai/tectum-loom#run
+    about: loom init, loom config, connectors and authentication. Most setup questions are answered in the README.

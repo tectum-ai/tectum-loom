@@ -1,0 +1,219 @@
+# Tectum Loom — example connector registry.
+#
+#   loom init        # writes loom.yaml from this file, plus .env with generated keys
+#
+# Loom reads ./loom.yaml if it exists, otherwise this file (with a warning), unless a path
+# is given on the command line or in LOOM_CONFIG.
+#
+# One `gateway:` block for Loom, one `services:` entry per backend. `${VAR}` pulls from
+# the environment / .env and is required; `${VAR:-x}` gives a fallback. Secrets never
+# live in this file. Every service below ships `enabled: false`: turn on the ones you
+# use and replace the placeholders. Addresses are documentation-only (RFC 5737:
+# 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) and hostnames use .example (RFC 2606).
+
+gateway:
+  name: Tectum Loom
+  host: ${LOOM_HOST:-127.0.0.1}   # 0.0.0.0 to serve other machines (the Docker image sets LOOM_HOST=0.0.0.0)
+  port: 9000                 # MCP (streamable HTTP) — agents connect to /mcp
+  status_port: 9001          # /health /status /registry /metrics
+  log_level: ${LOOM_LOG_LEVEL:-INFO}
+
+  auth:
+    key: ${LOOM_AUTH_KEY}    # master key — every namespace. Required; placeholders are refused.
+    allow_anonymous: false   # true lets calls with NO key through. Leave it false.
+    default_caller: anonymous
+    # Scoped keys: a key limited to some namespaces. One env var per key.
+    keys: []
+    #   - key: ${LOOM_KEY_READER}
+    #     label: reader
+    #     namespaces: [search, monitor]
+
+  # ── Cloudflare Access (optional) ────────────────────────────────────────────
+  # Off unless BOTH team_domain and audience are set. When on, a request carrying
+  # Cf-Access-Jwt-Assertion is authenticated by that assertion alone (RS256 against the
+  # team JWKS, iss/aud exact, exp/nbf/iat enforced) and the derived identity must be in
+  # allowed_identities. Requests without the header still need the key above.
+  access:
+    team_domain: ${LOOM_ACCESS_TEAM_DOMAIN:-}      # e.g. <team>.cloudflareaccess.com
+    audience: ${LOOM_ACCESS_AUD:-}                 # the Access application's AUD tag
+    allowed_identities: []                         # emails / service-token common_names
+    #   - you@example.com
+
+  rate_limit_rpm: 120
+  circuit_breaker:
+    failure_threshold: 3
+    reset_after_s: 30
+
+  allowed_hosts:             # Host headers accepted (DNS-rebinding protection)
+    - 127.0.0.1
+    - 127.0.0.1:9000
+    - localhost
+    - localhost:9000
+    # - loom.example.com     # every hostname you proxy Loom under
+  allowed_origins:           # Origin headers accepted
+    - https://claude.ai
+    - https://*.claude.ai
+    - http://localhost
+
+  heartbeat:                 # Uptime Kuma push monitors — disabled unless all three are set
+    url: ${KUMA_URL:-}
+    username: ${KUMA_USERNAME:-}
+    password: ${KUMA_PASSWORD:-}
+    group: ${KUMA_GROUP_NAME:-Tectum Loom}
+    interval_s: ${KUMA_INTERVAL_S:-60}
+    tokens_file: kuma_tokens.json
+
+services:
+
+  # ── Peer MCP servers (proxied) ──────────────────────────────────────────────
+  - name: example_mcp
+    namespace: peer
+    connector: mcp_peer
+    enabled: false
+    url: http://192.0.2.10:8802
+    path: /mcp
+    timeout: 60
+    # headers: {X-API-Key: ${PEER_API_KEY}}
+
+  # A peer behind a name-based reverse proxy: connect to the proxy, send its Host.
+  - name: example_mcp_vhost
+    namespace: peer_vhost
+    connector: mcp_peer
+    enabled: false
+    url: http://192.0.2.20
+    path: /mcp
+    headers:
+      Host: mcp.home.example
+    timeout: 30
+
+  # ── LLM runtime ─────────────────────────────────────────────────────────────
+  - name: ollama
+    namespace: ollama
+    connector: ollama
+    enabled: false
+    url: http://192.0.2.10:11434
+    timeout: 120
+
+  # ── REST services ───────────────────────────────────────────────────────────
+  - name: searxng
+    namespace: search
+    connector: rest
+    enabled: false
+    url: http://192.0.2.20:8888
+    timeout: 15
+    health_path: /healthz
+    tools:
+      - name: search
+        description: Search the web privately via SearXNG
+        method: GET
+        path: /search
+        params: {q: "{query}", format: json}
+        args:
+          query: {type: string, description: Search query}
+
+  - name: uptime_kuma
+    namespace: monitor
+    connector: rest
+    enabled: false
+    url: http://192.0.2.20:3001
+    timeout: 10
+    tools:
+      - name: status
+        description: Status of all monitored services
+        method: GET
+        path: /api/status-page/heartbeat/default
+
+  # An OpenAPI 3 service: one tool per operation, trimmed with include globs.
+  - name: example_openapi
+    namespace: api
+    connector: openapi
+    enabled: false
+    spec_url: http://192.0.2.30:8080/openapi.json
+    # base_url: http://192.0.2.30:8080   # overrides the spec's servers[0].url
+    include: ["get*", "list*"]
+
+  # ── SSH — allow-listed exec on named hosts ──────────────────────────────────
+  # Each allowed_commands entry is a regex that must match the WHOLE command,
+  # arguments included (fullmatch). Shell metacharacters, quotes, globs and
+  # newlines are always rejected, docker run/exec/cp/create/build and host-access
+  # flags are always denied, and cat/head/tail only read under readable_paths
+  # (default /proc/ and /sys/). Write each pattern as the full command grammar.
+  #
+  # Host keys are verified against ~/.ssh/known_hosts by default (or `known_hosts:`).
+  # Add each host once with:  ssh-keyscan -t ed25519 <host> >> ~/.ssh/known_hosts
+  # and check the fingerprint. `insecure_skip_host_key: true` turns checking off.
+  - name: app_server
+    namespace: app
+    connector: ssh
+    enabled: false
+    host: 192.0.2.10
+    user: loom
+    key_file: ~/.ssh/id_ed25519
+    timeout: 30
+    docker: docker
+    allowed_commands:
+      - 'docker ps( -a)?'
+      - 'docker logs [A-Za-z0-9][A-Za-z0-9_.-]* --tail [0-9]{1,4}'
+      - 'docker stats --no-stream( [A-Za-z0-9][A-Za-z0-9_.-]*)*'
+      - 'docker compose ls'
+      - 'docker compose -p [A-Za-z0-9][A-Za-z0-9_.-]* (ps|logs --tail [0-9]{1,4})'
+      - 'curl -s http://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?(/[A-Za-z0-9._/-]*)?'
+      - 'systemctl (status|is-active)( [A-Za-z0-9][A-Za-z0-9@_.-]*)?( --no-pager)?'
+      - 'systemctl list-units( --type=[a-z]+)?( --state=[a-z]+)?( --no-pager)?'
+      - 'ls( -[lahtrS1]+)?( /[A-Za-z0-9._/-]*)?'
+      - 'cat /proc/(meminfo|cpuinfo|loadavg)'
+
+  # A NAS where docker needs sudo. With `password:` set, Loom feeds it to `sudo -S`;
+  # without it, grant the user NOPASSWD for exactly these docker subcommands.
+  - name: nas
+    namespace: nas
+    connector: ssh
+    enabled: false
+    host: 198.51.100.10
+    user: loom
+    key_file: ~/.ssh/id_ed25519
+    # password: ${NAS_SSH_PASS}
+    timeout: 30
+    docker: /usr/local/bin/docker
+    docker_sudo: true
+    allowed_commands:
+      - 'df -h( /[A-Za-z0-9._/-]*)?'
+      - 'sudo /usr/local/bin/docker ps( -a)?'
+      - 'sudo /usr/local/bin/docker logs [A-Za-z0-9][A-Za-z0-9_.-]* --tail [0-9]{1,4}'
+      - 'sudo /usr/local/bin/docker stats --no-stream( [A-Za-z0-9][A-Za-z0-9_.-]*)*'
+      - 'sudo /usr/local/bin/docker compose ls'
+      - 'sudo /usr/local/bin/docker compose -p [A-Za-z0-9][A-Za-z0-9_.-]* (ps|logs --tail [0-9]{1,4})'
+
+  # A router: read-only network state. Use an unprivileged account where you can.
+  - name: router
+    namespace: router
+    connector: ssh
+    enabled: false
+    host: 192.0.2.1
+    user: loom
+    key_file: ~/.ssh/id_ed25519
+    timeout: 30
+    allowed_commands:
+      - 'cat /proc/(meminfo|cpuinfo|loadavg)'
+      - 'ip (-[46] )?(addr|route|link)( show( dev [A-Za-z0-9][A-Za-z0-9_.-]*)?)?'
+
+  # ── Synology DSM — File Station ─────────────────────────────────────────────
+  - name: nas_fs
+    namespace: nas_fs
+    connector: synology
+    enabled: false
+    url: http://198.51.100.10:5000
+    username: ${SYNOLOGY_USER}
+    password: ${SYNOLOGY_PASS}
+    session_name: Tectum Loom
+    timeout: 15
+    # verify_tls: false     # only for an https DSM with a self-signed certificate
+
+  # ── Syslog intake ───────────────────────────────────────────────────────────
+  - name: syslog
+    namespace: syslog
+    connector: syslog
+    enabled: false
+    listen_host: 127.0.0.1   # 0.0.0.0 to accept from the network
+    listen_port: 5140
+    # forward_to: http://192.0.2.10:4750/events

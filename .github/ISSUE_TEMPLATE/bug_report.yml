@@ -1,0 +1,81 @@
+name: Bug report
+description: Something in Tectum Loom does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **Security problems do not go here**: report them
+        privately (see the link on the previous page, or `SECURITY.md`).
+
+        Before pasting anything, remove keys, tokens, passwords, host names and
+        addresses, including from `loom.yaml` and `.env`. Placeholders such as
+        `nas.example` and `192.0.2.10` are fine.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - "connector: mcp_peer"
+        - "connector: rest"
+        - "connector: openapi"
+        - "connector: ollama"
+        - "connector: ssh"
+        - "connector: synology"
+        - "connector: syslog"
+        - "auth: keys, scoped keys or Cloudflare Access"
+        - "loom init / loom config"
+        - "status sidecar (/health, /status, /metrics)"
+        - Docker / deploy
+        - docs
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, including any error message or tool-call error.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest `loom.yaml` service block and the call that shows it (redacted).
+      render: yaml
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `loom --version`, or the commit (`git rev-parse --short HEAD`).
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version (or Docker), the MCP client you connect with.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and checks
+      description: "`loom config check` output and the relevant log lines. Loom never logs a key; still check for host names."
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: The text above contains no keys, passwords, real host names or addresses.
+          required: true

@@ -1,0 +1,17 @@
+# Private CI (Forgejo Actions). All logic lives in scripts/ci.sh; keep this file thin.
+# Repository secret LOOM_SITE_TERMS (comma-separated site terms) feeds the site-data
+# check, which is required here: a missing secret fails the run instead of skipping.
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: local
+    steps:
+      - uses: actions/checkout@v4
+      - name: scripts/ci.sh
+        env:
+          LOOM_SITE_TERMS: ${{ secrets.LOOM_SITE_TERMS }}
+          CI_REQUIRE_SITE_TERMS: "1"
+        run: scripts/ci.sh

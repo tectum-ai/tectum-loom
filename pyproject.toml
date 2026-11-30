@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]   # PEP 639 `license = "MIT"`
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tectum-loom"
+version = "1.1.0"
+description = "Tectum Loom — one MCP gateway in front of every backend you run"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+  "mcp[cli]>=1.26.0,<2",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "httpx>=0.28",
+  "PyJWT[crypto]>=2.8",
+  "pyyaml>=6.0",
+  "ruamel.yaml>=0.18",
+  "asyncssh>=2.14",
+]
+
+[project.optional-dependencies]
+kuma = ["uptime-kuma-api>=1.2"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+loom = "tectum_loom.cli:main"
+tectum-loom = "tectum_loom.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+tectum_loom = ["loom.example.yaml"]

@@ -1,0 +1,25 @@
+# Public CI (GitHub Actions). All logic lives in scripts/ci.sh; keep this file thin.
+# Site terms are private, so the site-term check is skipped here (the private Forgejo
+# CI enforces it); every other step runs, on each supported Python.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: scripts/ci.sh
+        run: scripts/ci.sh
+        env:
+          PYTHON: python

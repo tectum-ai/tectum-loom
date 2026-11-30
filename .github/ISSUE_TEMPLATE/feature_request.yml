@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest something Tectum Loom should do, such as a new connector type.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What backend or workflow are you trying to put behind Loom, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: The behaviour you want. A sketch of the `loom.yaml` block helps.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: For example, the `rest` or `openapi` connector with today's options.
+  - type: textarea
+    id: security
+    attributes:
+      label: Security impact
+      description: Does this widen what a key can reach (new exec paths, file access, network targets)? Loom fails closed; say how this would too.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself (see CONTRIBUTING.md).

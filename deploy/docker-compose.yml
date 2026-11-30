@@ -1,0 +1,20 @@
+# Tectum Loom — run from the repo root:  docker compose -f deploy/docker-compose.yml up -d
+services:
+  tectum-loom:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: ${LOOM_IMAGE:-ghcr.io/tectum-ai/tectum-loom:latest}   # override to pin a tag or use your own registry
+    container_name: tectum_loom
+    restart: unless-stopped
+    ports:
+      - "9000:9000"       # MCP (streamable HTTP)
+      - "9001:9001"       # status / metrics
+      - "5140:5140/udp"   # syslog intake (only used if the syslog connector is enabled)
+    volumes:
+      - ../loom.yaml:/app/loom.yaml:ro      # run `loom init` first (docker makes a directory otherwise)
+      - ../.env:/app/.env:ro
+      - ../kuma_tokens.json:/app/kuma_tokens.json
+      - ${LOOM_SSH_DIR:-~/.ssh}:/root/.ssh:ro    # claude_ed25519 for the SSH connectors
+    environment:
+      LOOM_LOG_LEVEL: ${LOOM_LOG_LEVEL:-INFO}
