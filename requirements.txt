@@ -1,4 +1,4 @@
-mcp[cli]>=1.26.0,<2      # 2.x drops mcp.server.fastmcp — see gateway.py
+mcp[cli]>=1.26.0,<3      # 2.x drops mcp.server.fastmcp — see gateway.py
 fastapi>=0.110
 uvicorn>=0.29
 httpx>=0.28
